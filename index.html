@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de cimentaciones Tadó</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: herramienta técnica, pero legible para la comunidad y no solo para ingenieros
+   IDEA hoja de corte geotécnico + lámina de detalles constructivos: cada cimentación dibujada en isométrico como en un plano
+   PICTURE isométricos de las tres cimentaciones con flechas de cómo baja el peso; corte en vivo con hundimiento exagerado
+   COLOUR blanco, tinta casi negra, planos de concreto gris, tierra arcilla/arena, agua azul, rojo para lo que falla, amarillo de seguridad para la recomendada
+   TYPE Barlow (rotulado técnico) + Barlow Semi Condensed para tablas
+   LAYOUT laptop: lámina de 3 cimentaciones, luego controles a la izquierda y veredicto a la derecha; teléfono: todo apilado, veredicto antes que controles */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#161513);--ink:light-dark(#161513,#f1efe9);--mute:light-dark(#5d5a54,#aaa69d);--line:light-dark(#d8d8d4,#3a3935);--panel:light-dark(#f3f3f1,#201f1c);--conc:light-dark(#c9c9c4,#77766f);--red:light-dark(#c8341f,#ff6b52);--water:light-dark(#1f6fb5,#6fb0ec);--yel:#ffd400;--sky:light-dark(#f7f7f5,#1b1a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,44px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;margin:0 0 6px;font-weight:700}
+h3{font-size:16px;margin:18px 0 8px;font-weight:700}
+.lede{color:var(--mute);margin:0;max-width:72ch}
+.top{border-bottom:2px solid var(--ink);padding-bottom:14px}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:16px}
+.type{border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.type svg{display:block;width:100%;height:auto;background:var(--sky);border-bottom:1px solid var(--line)}
+.type .tx{padding:12px 14px 14px}
+.type h3{margin:0 0 2px;font-size:19px}
+.type .an{margin:0 0 8px;color:var(--mute);font-style:italic}
+.type dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:15px}
+.type dt{font-weight:600}.type dd{margin:0}
+.arrows{font-size:14px;color:var(--mute);margin:10px 0 0}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:6px;overflow:hidden;flex-wrap:wrap}
+.seg button{flex:1 1 auto;font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1.5px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 12px;border:1.5px solid var(--ink);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.soils{display:grid;gap:6px}
+.soils button{display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 10px;align-items:center;text-align:left;font:15px Barlow,sans-serif;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:48px}
+.soils button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.soils i{grid-row:span 2;width:28px;height:28px;border-radius:4px}
+.soils b{font-weight:700}.soils span{color:var(--mute);font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.main{display:grid;grid-template-columns:minmax(0,350px) minmax(0,1fr);gap:28px;margin-top:6px}
+.ctrl{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+.ctrl h3:first-child{margin-top:0}
+.info{font-size:14px;color:var(--mute);margin:8px 0 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+label{display:block;font:500 14px "Barlow Semi Condensed",Barlow,sans-serif;color:var(--mute)}
+input,select{font:16px Barlow,sans-serif;width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--mute);border-radius:5px;background:var(--bg);color:var(--ink)}
+input[type=range]{padding:0;border:0;min-height:32px;accent-color:var(--ink)}
+input[type=checkbox]{width:20px;min-height:20px;margin:0 8px 0 0;vertical-align:-4px;accent-color:var(--ink)}
+.Pbox{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.Pbox b{font-size:24px;white-space:nowrap}
+.geo{width:100%;border-collapse:collapse;font:15px "Barlow Semi Condensed",sans-serif}
+.geo th{font-weight:600;text-align:left;color:var(--mute);padding:2px 3px}
+.geo td{padding:3px}
+.geo input{min-height:36px;padding:4px 5px;text-align:right}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.btn{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer;margin-top:14px}
+.link{font:600 14px Barlow,sans-serif;border:0;background:none;color:var(--water);text-decoration:underline;cursor:pointer;padding:6px 4px;min-height:32px}
+.verdict{display:grid;gap:4px;margin-bottom:12px}
+.vtag{display:inline-block;background:var(--yel);color:#161513;font-weight:700;padding:2px 8px;border-radius:4px;font-size:14px;justify-self:start}
+.vtag.none{background:var(--red);color:#fff}
+.vname{font-size:clamp(30px,4.5vw,46px);font-weight:700;line-height:1.05;letter-spacing:-.02em}
+.vwhy{margin:0;max-width:68ch}
+.vout{margin:0;color:var(--mute);font-size:15px}
+.fig{position:relative;height:400px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--sky)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#fig text{font-family:Barlow,sans-serif;paint-order:stroke;stroke:var(--sky);stroke-width:4px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.scroll{overflow-x:auto}
+table.res{width:100%;border-collapse:collapse;font:15px "Barlow Semi Condensed",sans-serif;margin-top:16px}
+.res th{text-align:right;font-weight:600;color:var(--mute);border-bottom:1.5px solid var(--ink);padding:6px;vertical-align:bottom;line-height:1.2}
+.res th small{display:block;font-weight:500;font-size:13px}
+.res td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.res th:first-child,.res td:first-child{text-align:left}
+.res tr.best td{background:color-mix(in srgb,var(--yel) 22%,transparent)}
+.ok{font-weight:600}.no{color:var(--red);font-weight:700}
+.sb{display:flex;height:16px;border-radius:3px;overflow:hidden;background:var(--line);min-width:90px}
+.sb i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px;font-size:15px}
+.read div{border-top:2px solid var(--ink);padding-top:6px}
+.sec{border-top:2px solid var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.mx{width:100%;border-collapse:separate;border-spacing:4px;font-size:15px;margin-top:10px}
+.mx th{font-weight:600;color:var(--mute);text-align:left;padding:4px 6px}
+.mx td{padding:0}
+.mx button{width:100%;min-height:48px;border:0;border-radius:5px;font:600 15px Barlow,sans-serif;cursor:pointer;padding:4px 6px;line-height:1.15}
+.mx button small{display:block;font-weight:500;font-size:13px;opacity:.85}
+.mx .cur{outline:3px solid var(--yel);outline-offset:1px}
+.sum{font-size:20px;font-weight:700;margin:0 0 6px}
+.warn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;font-size:15px}
+.warn p{margin:0 0 8px}.warn p:last-child{margin:0}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.out{order:-1}.two{grid-template-columns:minmax(0,1fr)}.types{grid-template-columns:minmax(0,1fr)}.type{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr)}.type svg{height:100%;border-bottom:0;border-right:1px solid var(--line)}}
+@media(max-width:600px){.type{display:flex}.type svg{border-right:0;border-bottom:1px solid var(--line)}.fig{height:340px}.res,.geo{font-size:13px}.res th,.res td{padding:6px 4px}.read{grid-template-columns:minmax(0,1fr)}.mx{font-size:13px}.mx button{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.mv{transition:transform .35s ease}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0"><div class="wrap top">
+  <h1>Simulador de cimentaciones superficiales · Tadó</h1>
+  <p class="lede">Escoja qué se va a construir y sobre qué suelo. El simulador revisa las tres cimentaciones posibles, descarta las que no cumplen la NSR-10 y recomienda la más adecuada.</p>
+</div></header>
+
+<section class="band" aria-labelledby="tTipos"><div class="wrap">
+  <h2 id="tTipos">Las tres cimentaciones que compara</h2>
+  <p class="lede">Una cimentación reparte el peso del módulo sobre el suelo. Mientras más área toca el suelo, menos presión le hace, y en el barro blando de Tadó eso es lo que decide.</p>
+  <div class="types" id="types"></div>
+  <p class="arrows">Las flechas muestran cómo baja el peso: pocas flechas largas son mucha presión en poco espacio; muchas flechas cortas son poca presión repartida. El suelo se dibuja transparente para ver lo que queda enterrado.</p>
+</div></section>
+
+<main class="band sec"><div class="wrap">
+  <h2>Simulador</h2>
+  <div class="main" style="margin-top:14px">
+  <section class="ctrl" aria-label="Datos de entrada">
+    <h3>1. ¿Qué se va a construir?</h3>
+    <div class="chips" id="usoChips" role="group" aria-label="Uso del módulo"></div>
+    <p class="info" id="usoInfo"></p>
+    <h3>2. ¿Sobre qué suelo?</h3>
+    <div class="soils" id="soils" role="group" aria-label="Perfil de suelo"></div>
+    <h3>3. Medidas y cargas del módulo</h3>
+    <div class="row">
+      <div><label for="ancho">Ancho (m)</label><input id="ancho" type="number" step="0.5" min="1"></div>
+      <div><label for="largo">Largo (m)</label><input id="largo" type="number" step="0.5" min="1"></div>
+    </div>
+    <div class="row3">
+      <div><label for="D">Muerta D (kN/m²)</label><input id="D" type="number" step="0.1" min="0"></div>
+      <div><label for="L">Viva L (kN/m²)</label><input id="L" type="number" step="0.1" min="0"></div>
+      <div><label for="extra">Adicional (kN)</label><input id="extra" type="number" step="1" min="0"></div>
+    </div>
+    <div class="Pbox"><span>Carga total P = área × (D + L) + adicional</span><b id="Pval"></b></div>
+    <details>
+      <summary>Medidas de cada cimentación</summary>
+      <table class="geo"><thead><tr><th></th><th>Unid.</th><th>B</th><th>L</th><th>Espesor</th></tr></thead><tbody id="geoBody"></tbody></table>
+      <p class="note">Metros. Se calculan solas a partir del módulo: zapatas de 0,70 m con columnas cada 6 m como máximo, dos vigas a lo largo de los muros, losa del tamaño del piso. Puede cambiarlas.</p>
+    </details>
+    <details>
+      <summary>Parámetros del suelo</summary>
+      <div class="row3" style="margin-top:0">
+        <div><label for="Es">E<sub>s</sub> (MPa)</label><input id="Es" type="number" step="0.1" min="0.1"></div>
+        <div><label for="nu">ν</label><input id="nu" type="number" step="0.01" min="0" max="0.5"></div>
+        <div><label for="qadm">q<sub>adm</sub> (kPa)</label><input id="qadm" type="number" step="1" min="1"></div>
+      </div>
+      <p class="note">Valores supuestos de la Tabla 3 del artículo; cámbielos si tiene ensayos.</p>
+    </details>
+    <details>
+      <summary>Opciones avanzadas</summary>
+      <label style="color:var(--ink);font-size:15px;margin:6px 0 10px"><input id="sw" type="checkbox">Sumar el peso propio del concreto (24 kN/m³)</label>
+      <div class="row">
+        <div><label for="Slim">Límite S<sub>e</sub> (mm)</label><input id="Slim" type="number" step="1" min="1"></div>
+        <div><label for="If_T1">I<sub>f</sub> aislada</label><input id="If_T1" type="number" step="0.01"></div>
+        <div><label for="If_T2">I<sub>f</sub> corrida</label><input id="If_T2" type="number" step="0.01"></div>
+        <div><label for="If_T3">I<sub>f</sub> losa</label><input id="If_T3" type="number" step="0.01"></div>
+      </div>
+      <p class="note">El artículo no suma el peso propio; activarlo es más conservador. 25 mm y los I<sub>f</sub> siguen marcados [VERIFICAR] contra la NSR-10 y Mayne y Poulos (1999).</p>
+    </details>
+    <details>
+      <summary>Pesos del ranking (%)</summary>
+      <div id="pesos"></div>
+    </details>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center">
+      <button class="btn" id="reset">Restablecer</button>
+      <span class="note" style="margin:14px 0 0">Escenarios del artículo: <button class="link" id="art1">Esc. 1</button><button class="link" id="art2">Esc. 2</button></span>
+    </div>
+  </section>
+
+  <section class="out" aria-live="polite">
+    <div class="verdict" id="verdict"></div>
+    <div class="fig" id="figBox"><svg id="fig" role="img" aria-label="Corte de las tres cimentaciones sobre el suelo"></svg></div>
+    <p class="note">Corte transversal del módulo con el hundimiento dibujado exagerado. La mancha bajo cada cimiento es el bulbo de presiones: se vuelve roja cuando aprieta más de lo que el suelo aguanta. Línea azul: nivel freático aproximado.</p>
+    <div class="scroll"><table class="res" id="resT"></table></div>
+    <div class="legend" id="leg"></div>
+    <div class="read">
+      <div><b>Presión q</b><br>Cuánto aprieta la cimentación al suelo: el peso dividido por el área de apoyo. Debe ser menor que lo que el suelo aguanta (q<sub>adm</sub>).</div>
+      <div><b>Hundimiento S<sub>e</sub></b><br>Cuánto baja el módulo al ponerle el peso. Más de 25 mm puede trabar puertas, romper tuberías y torcer la cubierta.</div>
+      <div><b>E<sub>s</sub> crítico</b><br>Qué tan blando podría resultar el suelo antes de pasar el límite. Mientras más bajo, más margen frente a lo que no sabemos del terreno.</div>
+    </div>
+  </section>
+  </div>
+</div></main>
+
+<section class="band sec"><div class="wrap">
+  <h2>Guía rápida: qué cimentación conviene para cada uso y suelo</h2>
+  <p class="lede">Cada casilla corre el simulador con las medidas y cargas típicas de ese uso y los pesos de ranking actuales. Toque una casilla para abrirla arriba.</p>
+  <div class="scroll"><table class="mx" id="mx"></table></div>
+  <div class="legend" id="mxLeg"></div>
+</div></section>
+
+<section class="band sec"><div class="wrap two">
+  <div>
+    <h2>Verificación contra el artículo</h2>
+    <p class="sum" id="valSum"></p>
+    <p style="margin:0 0 8px">Cada fila corre el mismo motor de esta página con la geometría de la Tabla 4 y los suelos de la Tabla 3, y compara q, S<sub>e</sub> (redondeado a 0,1 mm) y el veredicto con las Tablas 5 y 6.</p>
+    <p id="val7" style="margin:0"></p>
+  </div>
+  <div class="scroll"><table class="res" id="valT"></table></div>
+</div></section>
+
+<footer class="band sec"><div class="wrap two">
+  <div>
+    <h2>Cómo decide y de dónde salen los datos</h2>
+    <p>1. Calcula para cada tipología q = P / A (Ec. 1) y S<sub>e</sub> = q·B·(1−ν²)·I<sub>f</sub> / E<sub>s</sub> (Ec. 4).<br>2. Descarta las que no cumplen q ≤ q<sub>adm</sub> o S<sub>e</sub> ≤ límite.<br>3. A las que pasan les da un puntaje de 0 a 1: margen de capacidad, margen de asentamiento, logística (cemento + acero a transportar), tiempo de cuadrilla y adecuación al uso (§5.1 del artículo).</p>
+    <p>Cargas vivas: NSR-10, Título B, Tabla B.4.2.1-1. Área por estudiante: NTC 4595 (1,65 m² en aulas). Área por persona en alojamiento: Proyecto Esfera (3,5 m² cubiertos). Carga muerta de 0,7 kN/m² para estructura liviana de madera, guadua o perfilería con cubierta liviana: supuesto que reproduce los 60 kN del artículo. Las medidas de puesto de salud, comedor, bodega y unidad sanitaria son típicas de módulos de emergencia, no de una norma.</p>
+    <p class="note">Cubicación: 350 kg de cemento por m³ de concreto; cuantías de acero y rendimientos de la Tabla 8, escalados con el volumen.</p>
+  </div>
+  <div class="warn">
+    <p><b>Herramienta académica preliminar.</b> E<sub>s</sub>, ν y q<sub>adm</sub> son supuestos, no ensayos en Tadó. La Ec. 4 omite empotramiento, espesor finito del estrato y consolidación, y el modelo no calcula asentamientos diferenciales, que son el punto débil de las zapatas aisladas en suelo heterogéneo.</p>
+    <p>No reemplaza la exploración geotécnica de campo ni el diseño estructural, y no certifica habitabilidad sin la firma de un ingeniero civil matriculado (Ley 400 de 1997).</p>
+  </div>
+</div></footer>
+
+<script>
+// Motor de cálculo — Ecuaciones (1) y (4) del artículo, filtro NSR-10 y ranking ponderado
+const SUELOS = {
+  'E-1': { nombre: 'Granular denso', g: 20.5, Es: 25.0, nu: 0.30, qadm: 150.0, nf: 1.2 },
+  'E-2': { nombre: 'Arenoso medio', g: 18.5, Es: 10.0, nu: 0.35, qadm: 75.0, nf: 0.8 },
+  'E-3': { nombre: 'Arcilla blanda saturada', g: 16.5, Es: 1.4, nu: 0.45, qadm: 30.0, nf: 0.3 }
+};
+const TIPOS = [
+  { id: 'T1', nombre: 'Zapata aislada', If: 0.88, aceroKgM3: 38 / 0.49, diasPorM3: 1.5 / 0.49 },
+  { id: 'T2', nombre: 'Zapata corrida', If: 1.30, aceroKgM3: 95 / 1.20, diasPorM3: 2.5 / 1.20 },
+  { id: 'T3', nombre: 'Losa de cimentación', If: 1.12, aceroKgM3: 145 / 2.88, diasPorM3: 3.0 / 2.88 }
+];
+const USO = { vivienda: { T1: 0.5, T2: 1.0, T3: 0.8 }, comunitario: { T1: 0.3, T2: 0.6, T3: 1.0 } };
+// Usos del módulo. L = carga viva NSR-10 Tabla B.4.2.1-1; D = carga muerta de estructura liviana (supuesto 0,7 kN/m²)
+const USOS = {
+  vivienda:  { n: 'Vivienda familiar', cat: 'vivienda', ancho: 4, largo: 6, D: 0.7, L: 1.8, extra: 0, m2p: 3.5, quien: 'personas', normaL: 'Residencial: cuartos privados', normaA: 'Esfera: 3,5 m² cubiertos por persona' },
+  albergue:  { n: 'Albergue colectivo', cat: 'vivienda', ancho: 6, largo: 10, D: 0.7, L: 1.8, extra: 0, m2p: 3.5, quien: 'personas', normaL: 'Residencial: cuartos privados', normaA: 'Esfera: 3,5 m² cubiertos por persona' },
+  aula:      { n: 'Aula escolar', cat: 'comunitario', ancho: 6, largo: 8, D: 0.7, L: 2.0, extra: 0, m2p: 1.65, quien: 'estudiantes', normaL: 'Educativo: salones de clase', normaA: 'NTC 4595: 1,65 m² por estudiante' },
+  salud:     { n: 'Puesto de salud', cat: 'comunitario', ancho: 5, largo: 6, D: 0.7, L: 4.0, extra: 0, m2p: 0, quien: '', normaL: 'Institucional: cirugía y laboratorios (caso más exigente)', normaA: 'Medida típica de módulo (supuesto)' },
+  comedor:   { n: 'Comedor comunitario', cat: 'comunitario', ancho: 6, largo: 8, D: 0.7, L: 5.0, extra: 0, m2p: 0, quien: '', normaL: 'Reunión: restaurantes', normaA: 'Medida típica de módulo (supuesto)' },
+  bodega:    { n: 'Bodega de ayudas', cat: 'comunitario', ancho: 5, largo: 6, D: 0.7, L: 6.0, extra: 0, m2p: 0, quien: '', normaL: 'Almacenamiento liviano', normaA: 'Medida típica de módulo (supuesto)' },
+  sanitaria: { n: 'Unidad sanitaria', cat: 'comunitario', ancho: 3, largo: 4, D: 0.7, L: 1.8, extra: 10, m2p: 0, quien: '', normaL: 'Residencial + tanque de 1.000 L (10 kN)', normaA: 'Medida típica de módulo (supuesto)' }
+};
+const cargaTotal = m => m.ancho * m.largo * (m.D + m.L) + m.extra;
+function geoAuto(m) {
+  const a = Math.min(m.ancho, m.largo), l = Math.max(m.ancho, m.largo), P = cargaTotal(m);
+  return {
+    T1: { n: (Math.ceil(a / 6) + 1) * (Math.ceil(l / 6) + 1), B: 0.70, L: 0.70, h: 0.25 },
+    T2: { n: 2, B: P <= 80 ? 0.50 : 0.60, L: l, h: 0.20 },
+    T3: { n: 1, B: a, L: l, h: (a * l >= 30 || m.D + m.L > 3) ? 0.15 : 0.12 }
+  };
+}
+const ESCENARIOS = {
+  esc1: { P: 60, uso: 'vivienda', geo: { T1: { n: 4, B: 0.70, L: 0.70, h: 0.25 }, T2: { n: 2, B: 0.50, L: 6.0, h: 0.20 }, T3: { n: 1, B: 4.0, L: 6.0, h: 0.12 } } },
+  esc2: { P: 120, uso: 'comunitario', geo: { T1: { n: 4, B: 0.60, L: 0.60, h: 0.25 }, T2: { n: 2, B: 0.60, L: 6.0, h: 0.20 }, T3: { n: 1, B: 5.0, L: 6.0, h: 0.15 } } }
+};
+
+function evaluar(inp) {
+  // inp: {P, suelo:{Es,nu,qadm}, geo:{T1..T3:{n,B,L,h}}, If:{T1..}, Slim, uso, pesos:{cap,set,log,tie,uso}}
+  const s = inp.suelo, k = 1 - s.nu * s.nu;
+  const res = TIPOS.map(t => {
+    const g = inp.geo[t.id], If = inp.If[t.id];
+    const Bm = Math.min(g.B, g.L);
+    const A1 = g.B * g.L, A = g.n * A1;
+    const Vc = A * g.h, Pe = inp.P + (inp.sw ? 24 * Vc : 0); // peso propio opcional (24 kN/m³)
+    const q = Pe / A;                          // Ec. 1  (kPa)
+    const Se = q * Bm * k * If / s.Es;            // Ec. 4  (mm)
+    const EsCrit = q * Bm * k * If / inp.Slim;    // Es por debajo del cual Se > límite
+    const okQ = q <= s.qadm, okS = Se <= inp.Slim;
+    const V = A * g.h, cemento = V * 350, acero = V * t.aceroKgM3;
+    return {
+      id: t.id, nombre: t.nombre, If, Pe, Bm, A1, A, q, Se, EsCrit, okQ, okS, apta: okQ && okS,
+      limite: (okQ && q / s.qadm > 0.95) || (okS && Se / inp.Slim > 0.95) || (!okQ && q / s.qadm < 1.05) || (!okS && Se / inp.Slim < 1.05),
+      V, bultos: Math.ceil(cemento / 50 - 1e-9), acero, masa: cemento + acero, dias: V * t.diasPorM3
+    };
+  });
+  const ok = res.filter(r => r.apta);
+  const w = inp.pesos, W = w.cap + w.set + w.log + w.tie + w.uso || 1;
+  const mMin = Math.min(...ok.map(r => r.masa)), dMin = Math.min(...ok.map(r => r.dias));
+  res.forEach(r => {
+    if (!r.apta) { r.score = null; return; }
+    r.parc = {
+      cap: 1 - r.q / s.qadm, set: 1 - r.Se / inp.Slim,
+      log: mMin / r.masa, tie: dMin / r.dias, uso: USO[inp.uso][r.id]
+    };
+    r.score = (w.cap * r.parc.cap + w.set * r.parc.set + w.log * r.parc.log + w.tie * r.parc.tie + w.uso * r.parc.uso) / W;
+  });
+  const best = ok.slice().sort((a, b) => b.score - a.score)[0] || null;
+  return { res, best };
+}
+
+// Valores publicados en las Tablas 5 y 6 del artículo: [escenario, tipo, suelo, q, Se, apta]
+const PUBLICADO = [
+  ['esc1','T1','E-1',30.61,0.7,true],['esc1','T1','E-2',30.61,1.7,true],['esc1','T1','E-3',30.61,10.7,false],
+  ['esc1','T2','E-1',10.00,0.2,true],['esc1','T2','E-2',10.00,0.6,true],['esc1','T2','E-3',10.00,3.7,true],
+  ['esc1','T3','E-1',2.50,0.4,true],['esc1','T3','E-2',2.50,1.0,true],['esc1','T3','E-3',2.50,6.4,true],
+  ['esc2','T1','E-1',83.33,1.6,true],['esc2','T1','E-2',83.33,3.9,false],['esc2','T1','E-3',83.33,25.1,false],
+  ['esc2','T2','E-1',16.67,0.5,true],['esc2','T2','E-2',16.67,1.1,true],['esc2','T2','E-3',16.67,7.4,true],
+  ['esc2','T3','E-1',4.00,0.8,true],['esc2','T3','E-2',4.00,2.0,true],['esc2','T3','E-3',4.00,12.8,true]
+];
+const DEF_IF = { T1: 0.88, T2: 1.30, T3: 1.12 };
+const DEF_PESOS = { cap: 20, set: 25, log: 25, tie: 10, uso: 20 };
+
+function validar() {
+  return PUBLICADO.map(([e, t, su, qP, SeP, aP]) => {
+    const E = ESCENARIOS[e];
+    const r = evaluar({ P: E.P, suelo: SUELOS[su], geo: E.geo, If: DEF_IF, Slim: 25, uso: E.uso, pesos: DEF_PESOS }).res.find(x => x.id === t);
+    const qOk = Math.abs(r.q - qP) < 0.006, SeOk = Math.abs(Math.round(r.Se * 10) / 10 - SeP) < 1e-9, aOk = r.apta === aP;
+    return { e, t, su, qP, SeP, aP, q: r.q, Se: r.Se, apta: r.apta, ok: qOk && SeOk && aOk };
+  });
+}
+if (typeof module !== 'undefined') module.exports = { SUELOS, TIPOS, ESCENARIOS, USOS, cargaTotal, geoAuto, evaluar, validar, DEF_IF, DEF_PESOS };
+
+{
+const $ = id => document.getElementById(id);
+const f = (x, d = 1) => Number(x).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
+const CRIT = [
+  { k: 'cap', n: 'Margen de capacidad', c: '#161513' },
+  { k: 'set', n: 'Margen de asentamiento', c: '#6b6a64' },
+  { k: 'log', n: 'Logística', c: '#1f6fb5' },
+  { k: 'tie', n: 'Tiempo', c: '#8fc0e8' },
+  { k: 'uso', n: 'Uso', c: '#c9a227' }
+];
+const SHORT = { T1: 'Aislada', T2: 'Corrida', T3: 'Losa' };
+const TCOL = { T1: '#c9c9c4', T2: '#5d5a54', T3: '#161513' };
+const SOILV = {
+  'E-1': { t: 'Firme', d: 'Grava y arena densa, terrazas altas', c: '#b3a590' },
+  'E-2': { t: 'Intermedio', d: 'Arena limosa, nivel freático medio', c: '#d8b36a' },
+  'E-3': { t: 'Blando y saturado', d: 'Arcilla de zonas ribereñas (Brubatá, Bochoromá)', c: '#8b6b4e' }
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+
+/* ---------- Isométricos de las tres cimentaciones ---------- */
+function iso(type) {
+  const c = Math.cos(Math.PI / 6), k = 21, X0 = 140, Y0 = 92;
+  const P = (x, y, z) => [(X0 + (x - y) * c * k).toFixed(1), (Y0 + (x + y) * 0.5 * k - z * k).toFixed(1)].join(',');
+  const poly = (pts, fill, ex = '') => '<polygon points="' + pts.map(p => P(...p)).join(' ') + '" fill="' + fill + '" ' + ex + '/>';
+  const box = (x, y, z, dx, dy, dz, col) => {
+    const [t, r, l] = col;
+    return poly([[x, y + dy, z], [x + dx, y + dy, z], [x + dx, y + dy, z + dz], [x, y + dy, z + dz]], l, 'stroke="var(--ink)" stroke-width=".8"') +
+      poly([[x + dx, y, z], [x + dx, y + dy, z], [x + dx, y + dy, z + dz], [x + dx, y, z + dz]], r, 'stroke="var(--ink)" stroke-width=".8"') +
+      poly([[x, y, z + dz], [x + dx, y, z + dz], [x + dx, y + dy, z + dz], [x, y + dy, z + dz]], t, 'stroke="var(--ink)" stroke-width=".8"');
+  };
+  const CON = ['#e6e6e2', '#b9b9b3', '#9a9a94'];
+  const arrow = (x, y, z, len, w) => { const a = P(x, y, z).split(','), b = P(x, y, z - len).split(',');
+    return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + (b[1] - 4) + '" stroke="#c8341f" stroke-width="' + w + '"/><path d="M' + (b[0] - 3.5) + ' ' + (b[1] - 6) + 'L' + b[0] + ' ' + b[1] + 'L' + (+b[0] + 3.5) + ' ' + (b[1] - 6) + 'Z" fill="#c8341f"/>'; };
+  const W = 4, Lg = 6, m = 0.7, zb = -1.6;
+  let s = '';
+  s += poly([[-m, -m, zb], [-m, Lg + m, zb], [-m, Lg + m, 0], [-m, -m, 0]], '#7a5c42');
+  s += poly([[-m, -m, zb], [W + m, -m, zb], [W + m, -m, 0], [-m, -m, 0]], '#6b4f38');
+  let els = [], arr = '', posts;
+  if (type === 'T1') {
+    const b = 0.8, pts = [[0, 0], [W, 0], [0, Lg], [W, Lg]];
+    pts.forEach(([x, y]) => { els.push([x + y, box(x - b / 2, y - b / 2, -0.75, b, b, 0.3, CON) + box(x - 0.13, y - 0.13, -0.45, 0.26, 0.26, 0.45, CON)]); arr += arrow(x, y, -0.8, 0.75, 3.2); });
+    posts = pts;
+  } else if (type === 'T2') {
+    const b = 0.55;
+    [0, W].forEach(x => { els.push([x, box(x - b / 2, -0.3, -0.6, b, Lg + 0.6, 0.25, CON)]); for (let y = 0; y <= Lg; y += 1.2) arr += arrow(x, y, -0.65, 0.4, 2); });
+    posts = [[0, 0], [W, 0], [0, Lg], [W, Lg]];
+  } else {
+    els.push([0, box(-0.3, -0.3, -0.18, W + 0.6, Lg + 0.6, 0.18, CON)]);
+    for (let x = 0; x <= W; x += 1) for (let y = 0; y <= Lg; y += 1.2) arr += arrow(x, y, -0.22, 0.22, 1.4);
+    posts = [[0, 0], [W, 0], [0, Lg], [W, Lg]];
+  }
+  els.sort((a, b) => a[0] - b[0]).forEach(e => s += e[1]);
+  s += arr;
+  s += poly([[-m, -m, 0], [W + m, -m, 0], [W + m, Lg + m, 0], [-m, Lg + m, 0]], '#a88a6a', 'fill-opacity=".38" stroke="#6b4f38" stroke-width=".8"');
+  s += poly([[W + m, -m, zb], [W + m, Lg + m, zb], [W + m, Lg + m, 0], [W + m, -m, 0]], '#8b6b4e', 'fill-opacity=".42"');
+  s += poly([[-m, Lg + m, zb], [W + m, Lg + m, zb], [W + m, Lg + m, 0], [-m, Lg + m, 0]], '#7a5c42', 'fill-opacity=".48"');
+  const zf = type === 'T3' ? 0 : 0, H = 2.3, R = 3.0;
+  posts.forEach(([x, y]) => { const a = P(x, y, zf).split(','), b = P(x, y, H).split(','); s += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="var(--ink)" stroke-width="2.4"/>'; });
+  s += poly([[0, 0, H], [W / 2, 0, R], [W / 2, Lg, R], [0, Lg, H]], 'var(--conc)', 'fill-opacity=".55" stroke="var(--ink)" stroke-width="1.4"');
+  s += poly([[W / 2, 0, R], [W, 0, H], [W, Lg, H], [W / 2, Lg, R]], 'var(--conc)', 'fill-opacity=".9" stroke="var(--ink)" stroke-width="1.4"');
+  return '<svg viewBox="0 6 280 250" role="img" aria-label="Isométrico de ' + SHORT[type] + '">' + s + '</svg>';
+}
+const TIPO_TXT = {
+  T1: { h: 'Zapata aislada', an: 'Como una mesa sobre patas.', como: 'Un dado de concreto enterrado bajo cada columna.', bien: 'Poco concreto y se hace rápido.', ojo: 'Concentra el peso en puntos pequeños; en barro blando cada pata se puede hundir distinto y torcer el módulo.' },
+  T2: { h: 'Zapata corrida', an: 'Como un trineo sobre esquíes.', como: 'Dos vigas de concreto enterradas a lo largo de los muros.', bien: 'Reparte el peso en franjas largas con poco material; zanja fácil de excavar a mano.', ojo: 'Requiere zanjas largas y el piso interior queda sobre la tierra.' },
+  T3: { h: 'Losa de cimentación', an: 'Como una balsa.', como: 'Una placa de concreto que ocupa todo el piso del módulo.', bien: 'La menor presión sobre el suelo y un piso limpio, aislado de la humedad.', ojo: 'Es la que más cemento y acero hay que transportar.' }
+};
+$('types').innerHTML = ['T1', 'T2', 'T3'].map(t => { const x = TIPO_TXT[t];
+  return '<article class="type">' + iso(t) + '<div class="tx"><h3>' + x.h + '</h3><p class="an">' + x.an + '</p><dl><dt>Qué es</dt><dd>' + x.como + '</dd><dt>A favor</dt><dd>' + x.bien + '</dd><dt>Cuidado</dt><dd>' + x.ojo + '</dd></dl></div></article>'; }).join('');
+
+/* ---------- Estado ---------- */
+let st;
+function setUso(u, sid) {
+  const U = USOS[u];
+  st = { uso: u, cat: U.cat, art: null, ancho: U.ancho, largo: U.largo, D: U.D, L: U.L, extra: U.extra, sid: sid || (st ? st.sid : 'E-3'),
+    suelo: null, geo: null, If: st ? st.If : clone(DEF_IF), Slim: st ? st.Slim : 25, sw: st ? st.sw : false, pesos: st ? st.pesos : clone(DEF_PESOS) };
+  st.suelo = clone(SUELOS[st.sid]); st.geo = geoAuto(st); fill();
+}
+function setArt(esc) {
+  const E = ESCENARIOS[esc];
+  setUso(E.uso === 'vivienda' ? 'vivienda' : 'salud');
+  if (esc === 'esc2') { st.ancho = 5; st.largo = 6; st.D = 0.7; st.L = 3.3; st.extra = 0; }
+  st.art = esc; st.geo = clone(E.geo); st.sw = false; st.Slim = 25; st.If = clone(DEF_IF); fill();
+}
+function fill() {
+  ['ancho', 'largo', 'D', 'L', 'extra', 'Slim'].forEach(k => $(k).value = st[k]);
+  ['Es', 'nu', 'qadm'].forEach(k => $(k).value = st.suelo[k]);
+  TIPOS.forEach(t => $('If_' + t.id).value = st.If[t.id]);
+  $('sw').checked = st.sw;
+  geoFill();
+  $('pesos').innerHTML = CRIT.map(c => '<label for="w_' + c.k + '" style="margin-top:8px">' + c.n + ' · <span id="wv_' + c.k + '">' + st.pesos[c.k] + '</span></label><input id="w_' + c.k + '" type="range" min="0" max="50" step="5" value="' + st.pesos[c.k] + '">').join('');
+  update();
+}
+function geoFill() {
+  $('geoBody').innerHTML = TIPOS.map(t => '<tr><th scope="row">' + SHORT[t.id] + '</th>' +
+    ['n', 'B', 'L', 'h'].map(k => '<td><input id="g_' + t.id + '_' + k + '" type="number" step="' + (k === 'n' ? 1 : 0.05) + '" min="' + (k === 'n' ? 1 : 0.01) + '" value="' + +st.geo[t.id][k].toFixed(2) + '" aria-label="' + SHORT[t.id] + ' ' + k + '"></td>').join('') + '</tr>').join('');
+}
+function readInputs(src) {
+  const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : null; };
+  ['ancho', 'largo'].forEach(k => { const v = num(k); if (v > 0) st[k] = v; });
+  ['D', 'L', 'extra'].forEach(k => { const v = num(k); if (v !== null && v >= 0) st[k] = v; });
+  st.Slim = Math.max(num('Slim') || 25, 0.1); st.sw = $('sw').checked;
+  ['Es', 'nu', 'qadm'].forEach(k => { const v = num(k); if (v !== null && v > 0) st.suelo[k] = v; });
+  st.suelo.nu = Math.min(st.suelo.nu, 0.5);
+  TIPOS.forEach(t => { const v = num('If_' + t.id); if (v > 0) st.If[t.id] = v;
+    ['n', 'B', 'L', 'h'].forEach(k => { const x = num('g_' + t.id + '_' + k); if (x > 0) st.geo[t.id][k] = k === 'n' ? Math.round(x) : x; }); });
+  CRIT.forEach(c => { st.pesos[c.k] = +$('w_' + c.k).value; $('wv_' + c.k).textContent = st.pesos[c.k]; });
+  if (src && ['ancho', 'largo', 'D', 'L', 'extra'].includes(src.id)) { st.geo = geoAuto(st); st.art = null; geoFill(); }
+}
+let R;
+function update(ev) {
+  readInputs(ev && ev.target);
+  st.P = cargaTotal(st);
+  R = evaluar({ P: st.P, suelo: st.suelo, geo: st.geo, If: st.If, Slim: st.Slim, uso: st.cat, pesos: st.pesos, sw: st.sw });
+  const U = USOS[st.uso], A = st.ancho * st.largo;
+  document.querySelectorAll('#usoChips button').forEach(b => b.setAttribute('aria-pressed', !st.art && b.dataset.u === st.uso));
+  $('usoInfo').innerHTML = st.art ? 'Escenario ' + (st.art === 'esc1' ? '1' : '2') + ' del artículo (Tabla 4): ' + f(A, 0) + ' m², ' + f(st.P, 0) + ' kN.' :
+    f(st.ancho, 1) + ' × ' + f(st.largo, 1) + ' m = ' + f(A, 0) + ' m²' + (U.m2p ? ' · unas ' + Math.floor(A / U.m2p) + ' ' + U.quien + ' (' + U.normaA + ')' : ' · ' + U.normaA) + '. Carga viva ' + f(st.L, 1) + ' kN/m²: NSR-10 B.4.2.1-1, ' + U.normaL + '.';
+  const same = SUELOS[st.sid] && ['Es', 'nu', 'qadm'].every(k => SUELOS[st.sid][k] === st.suelo[k]);
+  document.querySelectorAll('#soils button').forEach(b => b.setAttribute('aria-pressed', same && b.dataset.s === st.sid));
+  $('Pval').textContent = f(st.P, 1) + ' kN';
+  verdict(); table(); draw(); matrix();
+}
+function verdict() {
+  const b = R.best, out = R.res.filter(r => !r.apta);
+  const why = r => (!r.okQ ? 'aprieta ' + f(r.q) + ' kPa y el suelo aguanta ' + f(st.suelo.qadm) + ' kPa' : '') + (!r.okQ && !r.okS ? '; ' : '') + (!r.okS ? 'se hunde ' + f(r.Se) + ' mm, más de ' + f(st.Slim, 0) + ' mm' : '');
+  let h;
+  if (b) {
+    h = '<span class="vtag">Recomendada para ' + (st.art ? 'este escenario' : USOS[st.uso].n.toLowerCase()) + ' en suelo ' + (SOILV[st.sid] ? SOILV[st.sid].t.toLowerCase() : 'personalizado') + '</span><div class="vname">' + b.nombre + '</div>' +
+      '<p class="vwhy">Aprieta el suelo al ' + f(100 * b.q / st.suelo.qadm, 0) + ' % de lo que aguanta y se hunde ' + f(b.Se) + ' mm de los ' + f(st.Slim, 0) + ' permitidos; seguiría cumpliendo aunque el suelo fuera tan blando como ' + f(b.EsCrit, 2) + ' MPa. Necesita ' + f(b.V, 2) + ' m³ de concreto (' + b.bultos + ' bultos de cemento, ' + f(b.masa, 0) + ' kg de cemento y acero a transportar) y unos ' + f(b.dias) + ' días de cuadrilla.</p>';
+  } else {
+    h = '<span class="vtag none">Ninguna cumple</span><div class="vname">Hay que mejorar el apoyo</div><p class="vwhy">Con este suelo y esta carga ninguna de las tres cumple. Opciones: ampliar las zapatas en "Medidas de cada cimentación", dividir el módulo en dos más pequeños, o mejorar el suelo con un colchón de grava compactada antes de construir.</p>';
+  }
+  if (out.length) h += '<p class="vout">No cumple' + (out.length > 1 ? 'n' : '') + ': ' + out.map(r => r.nombre.toLowerCase() + ' (' + why(r) + ')').join('; ') + '.</p>';
+  $('verdict').innerHTML = h;
+}
+function table() {
+  const W = st.pesos, tot = CRIT.reduce((a, c) => a + W[c.k], 0) || 1;
+  $('resT').innerHTML = '<thead><tr><th>Tipología</th><th>Área<small>m²</small></th><th>Presión q<small>kPa</small></th><th>Aguante q<sub>adm</sub><small>kPa</small></th><th>Hundimiento S<sub>e</sub><small>mm</small></th><th>E<sub>s</sub> crítico<small>MPa</small></th><th>Veredicto</th><th>Puntaje</th><th style="text-align:left">Por qué</th></tr></thead><tbody>' +
+    R.res.map(r => '<tr class="' + (R.best && R.best.id === r.id ? 'best' : '') + '"><td>' + r.nombre + '</td><td>' + f(r.A, 2) + '</td><td class="' + (r.okQ ? '' : 'no') + '">' + f(r.q, 2) + '</td><td>' + f(st.suelo.qadm, 0) + '</td><td class="' + (r.okS ? '' : 'no') + '">' + f(r.Se) + '</td><td>' + f(r.EsCrit, 2) + '</td><td class="' + (r.apta ? 'ok' : 'no') + '">' + (r.apta ? 'CUMPLE' : 'NO CUMPLE') + (r.limite ? ' · al límite' : '') + '</td><td>' + (r.score === null ? '—' : f(r.score, 2)) + '</td><td style="text-align:left">' +
+      (r.score === null ? '' : '<div class="sb" title="Aporte de cada criterio">' + CRIT.map(c => '<i style="width:' + (100 * W[c.k] * r.parc[c.k] / tot) + '%;background:' + c.c + '"></i>').join('') + '</div>') + '</td></tr>').join('') + '</tbody>';
+  $('leg').innerHTML = CRIT.map(c => '<span><b style="background:' + c.c + '"></b>' + c.n + '</span>').join('');
+}
+function draw() {
+  const s = $('fig'), W = s.clientWidth, H = s.clientHeight;
+  if (!W || !H) return;
+  const pw = W / 3, short = pw < 175, M = Math.max(st.geo.T3.B, 2);
+  const yG = Math.round(H * 0.44), yBot = H - 62;
+  const sc = Math.min((pw - 30) / (M + 0.6), (yG - 70) / 2.6);
+  const nf = SUELOS[st.sid] && SUELOS[st.sid].Es === st.suelo.Es ? SUELOS[st.sid].nf : 0.6;
+  const soilPat = st.suelo.Es < 5 ? 'clay' : st.suelo.Es < 15 ? 'sand' : 'grav';
+  const maxSe = Math.max(st.Slim * 1.5, ...R.res.map(r => r.Se));
+  let g = '<defs>' +
+    '<pattern id="clay" width="14" height="8" patternUnits="userSpaceOnUse"><rect width="14" height="8" fill="#8b6b4e"/><path d="M0 4h14" stroke="#7a5c42" stroke-width="1.4"/></pattern>' +
+    '<pattern id="sand" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#d8b36a"/><circle cx="3" cy="3" r="1" fill="#b8924c"/><circle cx="8" cy="7" r="1" fill="#b8924c"/></pattern>' +
+    '<pattern id="grav" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#b3a590"/><circle cx="5" cy="5" r="3" fill="#9a8b75"/><circle cx="12" cy="12" r="2.4" fill="#c9bda9"/></pattern></defs>';
+  R.res.forEach((r, i) => {
+    const x0 = i * pw, cx = x0 + pw / 2, L = cx - M * sc / 2, Rr = cx + M * sc / 2;
+    const d = Math.min(r.Se * 1.6, 44), Bpx = Math.max(r.Bm * sc, 5), geo = st.geo[r.id];
+    const hpx = Math.max(geo.h * sc, 4), isLosa = r.id === 'T3';
+    const best = R.best && R.best.id === r.id;
+    g += '<clipPath id="c' + i + '"><rect x="' + (x0 + 4) + '" y="' + yG + '" width="' + (pw - 8) + '" height="' + (yBot - yG) + '"/></clipPath>';
+    g += '<rect x="' + (x0 + 4) + '" y="' + yG + '" width="' + (pw - 8) + '" height="' + (yBot - yG) + '" fill="url(#' + soilPat + ')"/>';
+    const yw = yG + nf * sc;
+    g += '<line x1="' + (x0 + 4) + '" x2="' + (x0 + pw - 4) + '" y1="' + yw + '" y2="' + yw + '" stroke="var(--water)" stroke-width="2" stroke-dasharray="6 4"/>';
+    const feet = isLosa ? [[L, Rr - L]] : [[L, Bpx], [Rr - Bpx, Bpx]];
+    const yTop = isLosa ? yG - hpx * 0.4 : yG + Math.max((r.id === 'T1' ? 0.6 : 0.5) * sc - hpx, 2);
+    const bulbA = r.okQ ? 0.10 + 0.28 * Math.min(r.q / st.suelo.qadm, 1) : 0.45;
+    g += '<g clip-path="url(#c' + i + ')">' + feet.map(([fx, fw]) => {
+      const rx = isLosa ? fw * 0.55 : fw * 0.95 + 6, ry = isLosa ? Math.min(fw * 0.32, (yBot - yG) * 0.55) : fw * 1.5 + 10;
+      return '<ellipse cx="' + (fx + fw / 2) + '" cy="' + (yTop + hpx + d + ry * 0.35) + '" rx="' + rx + '" ry="' + ry + '" fill="' + (r.okQ ? 'var(--ink)' : 'var(--red)') + '" fill-opacity="' + bulbA + '"/>';
+    }).join('') + '</g>';
+    if (!isLosa) feet.forEach(([fx, fw]) => g += '<rect x="' + (fx - 3) + '" y="' + yG + '" width="' + (fw + 6) + '" height="' + (yTop - yG + hpx + d) + '" fill="var(--sky)" opacity=".35"/>');
+    g += '<g class="mv" style="transform:translateY(' + d + 'px)">';
+    feet.forEach(([fx, fw]) => g += '<rect x="' + fx + '" y="' + yTop + '" width="' + fw + '" height="' + hpx + '" fill="var(--conc)" stroke="var(--ink)" stroke-width="1.5"/>');
+    const pL = isLosa ? L + 6 : L + Bpx / 2, pR = isLosa ? Rr - 6 : Rr - Bpx / 2, yRoof = Math.max(62, yG - 2.3 * sc);
+    g += '<path d="M' + pL + ' ' + yTop + 'V' + yRoof + 'M' + pR + ' ' + yTop + 'V' + yRoof + 'M' + (L - 6) + ' ' + (yRoof + 4) + 'L' + cx + ' ' + (yRoof - 12) + 'L' + (Rr + 6) + ' ' + (yRoof + 4) + '" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>';
+    g += '</g>';
+    feet.forEach(([fx, fw]) => g += '<rect x="' + fx + '" y="' + yTop + '" width="' + fw + '" height="' + hpx + '" fill="none" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".6"/>');
+    g += '<line x1="' + (x0 + 4) + '" x2="' + (x0 + pw - 4) + '" y1="' + yG + '" y2="' + yG + '" stroke="var(--ink)" stroke-width="1.5"/>';
+    if (i === 0) g += '<text x="' + (x0 + 10) + '" y="' + (yw + 16) + '" font-size="13" fill="var(--water)" font-weight="600">NF</text>';
+    g += '<text x="' + (x0 + 10) + '" y="22" font-size="15" font-weight="700" fill="var(--ink)">' + (short ? SHORT[r.id] : r.nombre) + '</text>';
+    if (best) g += '<rect x="' + (x0 + 8) + '" y="30" width="' + (short ? 74 : 98) + '" height="20" rx="3" fill="var(--yel)"/><text x="' + (x0 + 14) + '" y="45" font-size="13" font-weight="700" fill="#161513" style="stroke:none">' + (short ? 'Elegida' : 'Recomendada') + '</text>';
+    else g += '<text x="' + (x0 + 10) + '" y="45" font-size="13" font-weight="700" fill="' + (r.apta ? 'var(--ink)' : 'var(--red)') + '">' + (r.apta ? 'CUMPLE' : 'NO CUMPLE') + '</text>';
+    const bx = x0 + 10, bw = pw - 20, by = H - 44, lim = bx + bw * st.Slim / maxSe;
+    g += '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="10" fill="var(--line)" rx="2"/>';
+    g += '<rect x="' + bx + '" y="' + by + '" width="' + Math.max(bw * r.Se / maxSe, 2) + '" height="10" fill="' + (r.okS ? 'var(--ink)' : 'var(--red)') + '" rx="2"/>';
+    g += '<line x1="' + lim + '" x2="' + lim + '" y1="' + (by - 5) + '" y2="' + (by + 15) + '" stroke="var(--red)" stroke-width="2"/>';
+    g += '<text x="' + bx + '" y="' + (H - 12) + '" font-size="14" fill="var(--ink)">Se hunde ' + f(r.Se) + ' mm</text>';
+    if (i === 2 && !short) g += '<text x="' + (lim - 4) + '" y="' + (by - 8) + '" font-size="13" text-anchor="end" fill="var(--red)">límite ' + f(st.Slim, 0) + ' mm</text>';
+  });
+  for (let i = 1; i < 3; i++) g += '<line x1="' + i * pw + '" x2="' + i * pw + '" y1="8" y2="' + (H - 8) + '" stroke="var(--line)"/>';
+  s.innerHTML = g;
+}
+function matrix() {
+  const ss = ['E-1', 'E-2', 'E-3'];
+  $('mx').innerHTML = '<thead><tr><th>Uso</th>' + ss.map(s => '<th>' + s + ' · ' + SOILV[s].t + '</th>').join('') + '</tr></thead><tbody>' +
+    Object.keys(USOS).map(u => { const U = USOS[u], P = cargaTotal(U);
+      return '<tr><th scope="row">' + U.n + '<small style="display:block;font-weight:500">' + f(P, 0) + ' kN</small></th>' + ss.map(s => {
+        const r = evaluar({ P, suelo: SUELOS[s], geo: geoAuto(U), If: st.If, Slim: st.Slim, uso: U.cat, pesos: st.pesos, sw: st.sw }), b = r.best;
+        const cur = !st.art && st.uso === u && st.sid === s && ['Es', 'nu', 'qadm'].every(k => SUELOS[s][k] === st.suelo[k]);
+        const bg = b ? TCOL[b.id] : 'var(--red)', fg = b && b.id === 'T1' ? '#161513' : '#fff';
+        return '<td><button class="' + (cur ? 'cur' : '') + '" data-u="' + u + '" data-s="' + s + '" style="background:' + bg + ';color:' + fg + '">' + (b ? SHORT[b.id] : 'Ninguna') + '<small>' + (b ? 'Cumplen ' + r.res.filter(x => x.apta).length + ' de 3' : 'mejorar suelo') + '</small></button></td>'; }).join('') + '</tr>'; }).join('') + '</tbody>';
+  $('mxLeg').innerHTML = ['T1', 'T2', 'T3'].map(t => '<span><b style="background:' + TCOL[t] + ';outline:1px solid var(--line)"></b>' + TIPO_TXT[t].h + '</span>').join('') + '<span><b style="background:var(--red)"></b>Ninguna cumple</span>';
+}
+function validation() {
+  const v = validar(), n = v.filter(r => r.ok).length;
+  $('valSum').textContent = n + ' de ' + v.length + ' filas coinciden con las Tablas 5 y 6';
+  $('valT').innerHTML = '<thead><tr><th>Caso</th><th>q art.</th><th>q sim.</th><th>S<sub>e</sub> art.</th><th>S<sub>e</sub> sim.</th><th>Veredicto</th><th></th></tr></thead><tbody>' +
+    v.map(r => '<tr><td>' + (r.e === 'esc1' ? 'E1' : 'E2') + ' · ' + SHORT[r.t] + ' · ' + r.su + '</td><td>' + f(r.qP, 2) + '</td><td>' + f(r.q, 2) + '</td><td>' + f(r.SeP) + '</td><td>' + f(r.Se, 2) + '</td><td class="' + (r.apta ? '' : 'no') + '">' + (r.apta ? 'APTA' : 'NO APTA') + '</td><td class="' + (r.ok ? 'ok' : 'no') + '">' + (r.ok ? '✓' : '✗') + '</td></tr>').join('') + '</tbody>';
+  const t7 = { 0.8: [43.9, 13.0, 22.3], 1.0: [35.1, 10.4, 17.9], 1.4: [25.1, 7.4, 12.8], 2.0: [17.5, 5.2, 8.9], 3.0: [11.7, 3.5, 6.0], 5.0: [7.0, 2.1, 3.6] };
+  let ok = 0, tot = 0;
+  Object.keys(t7).forEach(Es => evaluar({ P: 120, suelo: { Es: +Es, nu: 0.45, qadm: 30 }, geo: ESCENARIOS.esc2.geo, If: DEF_IF, Slim: 25, uso: 'comunitario', pesos: DEF_PESOS }).res
+    .forEach((x, i) => { tot++; if (Math.abs(Math.round(x.Se * 10) / 10 - t7[Es][i]) < 1e-9) ok++; }));
+  $('val7').textContent = 'Tabla 7 (sensibilidad a Es): ' + ok + ' de ' + tot + ' valores coinciden. Tabla 8: volúmenes, acero y masa coinciden; la losa da 21 bultos (2,88 m³ × 350 kg ÷ 50 kg = 20,2, redondeado hacia arriba) frente a 20 del artículo.';
+}
+$('usoChips').innerHTML = Object.keys(USOS).map(u => '<button data-u="' + u + '">' + USOS[u].n + '</button>').join('');
+$('soils').innerHTML = ['E-1', 'E-2', 'E-3'].map(s => '<button data-s="' + s + '"><i style="background:' + SOILV[s].c + '"></i><b>' + s + ' · ' + SOILV[s].t + '</b><span>' + SOILV[s].d + '</span></button>').join('');
+document.querySelector('.ctrl').addEventListener('input', update);
+$('usoChips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setUso(b.dataset.u); });
+$('soils').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.sid = b.dataset.s; st.suelo = clone(SUELOS[st.sid]); ['Es', 'nu', 'qadm'].forEach(k => $(k).value = st.suelo[k]); update(); });
+$('mx').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setUso(b.dataset.u, b.dataset.s); $('verdict').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+$('art1').addEventListener('click', () => setArt('esc1'));
+$('art2').addEventListener('click', () => setArt('esc2'));
+$('reset').addEventListener('click', () => { const u = st.uso; st.pesos = clone(DEF_PESOS); st.If = clone(DEF_IF); st.Slim = 25; st.sw = false; setUso(u); });
+setUso('aula', 'E-3');
+validation();
+const ro = new ResizeObserver(() => draw()); ro.observe($('figBox'));
+}
+</script>
+</body>
+</html>
